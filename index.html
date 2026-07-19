@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Circuit Puzzle — colour-conditional robot programming</title>
+<meta name="description" content="Program a robot with 5 colour-conditional functions to collect every star on the board before your 90-minute attempt runs out." />
+<meta name="theme-color" content="#101117" />
+
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Circuit Puzzle" />
+<meta name="mobile-web-app-capable" content="yes" />
+
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ===================== START SCREEN ===================== -->
+<section id="startScreen" class="overlay-screen">
+  <div class="card">
+    <div class="logo" aria-hidden="true">
+      <span class="dot c-purple"></span><span class="dot c-teal"></span><span class="dot c-orange"></span><span class="dot c-f4">0</span><span class="dot c-f5">1</span>
+    </div>
+    <h1>Circuit Puzzle</h1>
+    <p class="tag">Program a robot with 5 colour-conditional functions. Collect every star on the board before the clock runs out.</p>
+
+    <div class="stats">
+      <div><span id="lastLevelStat">—</span><label>Most recent attempt</label></div>
+      <div><span id="lastOutcomeStat">—</span><label>Outcome</label></div>
+    </div>
+
+    <button id="btnResume" class="btn btn-primary" hidden>Resume attempt</button>
+    <button id="btnNewGame" class="btn btn-primary">Start new attempt (90 min)</button>
+    <button id="btnHowTo" class="btn btn-ghost">How it works</button>
+  </div>
+</section>
+
+<!-- ===================== HOW-TO MODAL ===================== -->
+<section id="howToModal" class="overlay-screen" hidden>
+  <div class="card howto-card">
+    <h2>How it works</h2>
+    <ul class="howto-list">
+      <li><strong>Goal.</strong> Collect <em>every</em> star on the board — not just reach one. Landing on a star tile collects it automatically.</li>
+      <li><strong>Void kills.</strong> Stepping off the coloured path ends that attempt at the puzzle — hit Reset to try again (this does not cost time beyond what's elapsed).</li>
+      <li><strong>Five functions.</strong> F1 <span class="dot c-purple sm"></span>, F2 <span class="dot c-teal sm"></span>, F3 <span class="dot c-orange sm"></span> are each tied to one tile colour. F4 <span class="dot c-f4 sm">0</span> and F5 <span class="dot c-f5 sm">1</span> have no colour of their own and are unconditional. F1 always runs first.</li>
+      <li><strong>Every instruction can have a colour condition.</strong> Tap an empty slot to select it, optionally tap a colour swatch to require that tile colour, then tap Forward/Turn/Call to place it. A conditioned instruction is skipped (not an error) whenever the robot isn't on the matching colour.</li>
+      <li><strong>Levels 5 and up have multiple layouts.</strong> Once you reach level 5, pull down on the board (like refreshing a page) to reroll a different, not-yet-tried layout for that same level.</li>
+      <li><strong>The clock.</strong> One attempt = 90 minutes. It can't be paused. Your most recent attempt's result is saved on this device.</li>
+    </ul>
+    <button id="btnCloseHowTo" class="btn btn-primary">Got it</button>
+  </div>
+</section>
+
+<!-- ===================== GAME SCREEN ===================== -->
+<main id="gameScreen" hidden>
+
+  <header class="topbar">
+    <button id="btnMenu" class="icon-btn" title="How it works" aria-label="How it works">?</button>
+    <div class="topbar-mid">
+      <div class="timer-row">
+        <span id="timerLabel">1:30:00</span>
+        <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+      </div>
+      <div class="level-row">Level <span id="levelNum">1</span> — <span id="levelName">First Steps</span> <span id="starsRow"></span></div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button id="btnPlay" class="ctl-btn" title="Play"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8V4z" fill="currentColor"/></svg></button>
+    <button id="btnStep" class="ctl-btn" title="Step"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7V5zM17 5v14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+    <button id="btnReset" class="ctl-btn" title="Reset robot"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 2.6 5.9M4 12V6m0 6h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="btnClear" class="ctl-btn" title="Clear program"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="btnSpeed" class="ctl-btn ctl-speed" title="Playback speed">1x</button>
+  </div>
+
+  <div id="msgBar" class="msg-bar"></div>
+  <div id="pullHint" class="pull-hint">↓ Release for a different layout</div>
+
+  <div id="boardWrap" class="board-wrap">
+    <div id="trace" class="trace"></div>
+    <div id="board" class="board"></div>
+  </div>
+
+  <div id="programEditor" class="program-editor"></div>
+
+  <div class="toolbox" id="toolbox">
+    <div class="toolbox-row" id="toolboxRow1">
+      <button class="tool-btn" data-cmd="fwd" title="Move forward"><svg viewBox="0 0 24 24"><path d="M12 4v16M6 10l6-6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="tool-btn" data-cmd="left" title="Turn left"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 0 0-10" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="tool-btn" data-cmd="right" title="Turn right"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 0 1 0-10" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="tool-btn cond-btn cond-purple" data-cond="purple" title="Condition: purple"></button>
+      <button class="tool-btn cond-btn cond-teal" data-cond="teal" title="Condition: teal"></button>
+      <button class="tool-btn cond-btn cond-orange" data-cond="orange" title="Condition: orange"></button>
+    </div>
+    <div class="toolbox-row" id="toolboxRow2">
+      <button class="tool-btn tool-call tool-purple" data-cmd="f1" title="Call F1">F1</button>
+      <button class="tool-btn tool-call tool-teal" data-cmd="f2" title="Call F2">F2</button>
+      <button class="tool-btn tool-call tool-orange" data-cmd="f3" title="Call F3">F3</button>
+      <button class="tool-btn tool-call tool-f4" data-cmd="f4" title="Call F4">0</button>
+      <button class="tool-btn tool-call tool-f5" data-cmd="f5" title="Call F5">1</button>
+    </div>
+    <div class="pending-row" id="pendingRow">No condition selected — next instruction placed will run on any tile.</div>
+  </div>
+
+</main>
+
+<!-- ===================== END-OF-ATTEMPT SCREEN ===================== -->
+<section id="endModal" class="overlay-screen" hidden>
+  <div class="card">
+    <h2 id="endTitle">Time's up</h2>
+    <p id="endBody" class="tag"></p>
+    <button id="btnEndRestart" class="btn btn-primary">Start new attempt</button>
+  </div>
+</section>
+
+<!-- ===================== INSTALL BANNER ===================== -->
+<div id="installBanner" class="install-banner" hidden>
+  <span id="installText">Install Circuit Puzzle for quick access, even offline.</span>
+  <button id="btnInstall" class="btn btn-primary btn-small">Install</button>
+  <button id="btnInstallDismiss" class="icon-btn icon-btn-small" aria-label="Dismiss">✕</button>
+</div>
+
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
